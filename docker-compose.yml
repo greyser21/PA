@@ -5,23 +5,27 @@ services:
       MARIADB_ROOT_PASSWORD: root_change_me
       MARIADB_DATABASE: upcycle
       MARIADB_USER: upcycle
-      MARIADB_PASSWORD: change_me   # doit correspondre à API/config.json
+      MARIADB_PASSWORD: change_me
     volumes: ["./db/init.sql:/docker-entrypoint-initdb.d/init.sql", "dbdata:/var/lib/mysql"]
   api:
     build: ./API
+    ports: ["127.0.0.1:8081:8080"]
     volumes: ["./API/config.json:/app/config.json:ro", "docsdata:/app/data"]
     depends_on: [db]
   mail:
-    image: axllent/mailpit   # boîte mail de test (factures envoyées) : http://localhost:8025
+    image: axllent/mailpit
     ports: ["8025:8025"]
-  web:                        # application 1 : site (particuliers, professionnels, salariés)
+  web:
     build: ./web
     environment: {API_URL: "http://api:8080", APP_MODE: site, BACKOFFICE_URL: "http://localhost:8001"}
     ports: ["8000:80"]
     depends_on: [api]
-  backoffice:                 # application 2 : back-office (administrateurs uniquement), même code, autre mode
+  backoffice:
     build: ./web
-    environment: {API_URL: "http://api:8080", APP_MODE: admin}
+    environment: {API_URL: "http://api:8080", APP_MODE: admin, SCIENCE_URL: "http://localhost:8002"}
     ports: ["8001:80"]
     depends_on: [api]
+  science:
+    build: ./science
+    ports: ["8002:8002"]
 volumes: {dbdata: {}, docsdata: {}}

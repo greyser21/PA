@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Script de packaging / déploiement UpcycleConnect
-#   ./deploy.sh up        construit et démarre toute la pile (site :8000, back-office :8001, mails de test :8025)
-#   ./deploy.sh down      arrête la pile (les données sont conservées)
-#   ./deploy.sh backup    sauvegarde la base MariaDB dans backups/
-#   ./deploy.sh package   crée dist/upcycleconnect-AAAAMMJJ.tar.gz (sources sans secrets) prêt à copier sur le serveur
 set -euo pipefail
 cd "$(dirname "$0")"
 cmd="${1:-up}"

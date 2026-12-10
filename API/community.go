@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// Coefficients (kg de CO2e évités par kg de matériau réutilisé) : estimation simple, documentée dans le README.
 var co2coef = map[string]float64{"bois": 1.5, "metal": 4, "plastique": 2.5, "tissu": 3, "verre": 0.9, "carton": 1.1}
 
 func co2for(mat string, kg float64) float64 {
@@ -24,7 +23,7 @@ func ownsProject(r *http.Request, uid int) bool {
 }
 
 func registerCommunity(mux *http.ServeMux) {
-	// ---------- Projets d'upcycling (particuliers et professionnels)
+
 	mux.HandleFunc("GET /api/projets/mine", func(w http.ResponseWriter, r *http.Request) {
 		if uid := need(w, r, "particulier", "professionnel"); uid != 0 {
 			out(w, 200, rows(`SELECT id,titre,description,materiau,statut,public,mis_en_avant,dechets_evites_kg,ressources_economisees,
@@ -47,7 +46,7 @@ func registerCommunity(mux *http.ServeMux) {
 		id, _ := res.LastInsertId()
 		out(w, 201, map[string]any{"ok": "created", "id": id})
 	})
-	// Détail : propriétaire, ou tout le monde si le projet est partagé
+
 	mux.HandleFunc("GET /api/projets/{id}", func(w http.ResponseWriter, r *http.Request) {
 		uid, role := who(r)
 		if uid == 0 {
@@ -117,7 +116,7 @@ func registerCommunity(mux *http.ServeMux) {
 		db.Exec("DELETE FROM projet_etapes WHERE id=? AND projet_id=?", r.PathValue("eid"), r.PathValue("id"))
 		out(w, 200, map[string]string{"ok": "deleted"})
 	})
-	// Lier un objet (annonce publiée) au projet
+
 	mux.HandleFunc("POST /api/projets/{id}/objets", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "particulier", "professionnel")
 		if uid == 0 {
@@ -142,7 +141,7 @@ func registerCommunity(mux *http.ServeMux) {
 		db.Exec("DELETE FROM projet_objets WHERE projet_id=? AND annonce_id=?", r.PathValue("id"), r.PathValue("aid"))
 		out(w, 200, map[string]string{"ok": "unlinked"})
 	})
-	// Terminer : saisie des déchets évités (kg) ; le CO2e est calculé selon le matériau
+
 	mux.HandleFunc("POST /api/projets/{id}/terminer", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "particulier", "professionnel")
 		if uid == 0 {
@@ -169,7 +168,7 @@ func registerCommunity(mux *http.ServeMux) {
 		db.Exec("UPDATE projets SET public=? WHERE id=? AND user_id=?", b.Public, r.PathValue("id"), uid)
 		out(w, 200, map[string]string{"ok": "saved"})
 	})
-	// Projets partagés par la communauté (les mis en avant d'abord)
+
 	mux.HandleFunc("GET /api/communaute", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r) != 0 {
 			out(w, 200, rows(`SELECT p.id,p.titre,p.description,p.materiau,p.statut,p.mis_en_avant,p.dechets_evites_kg,IFNULL(u.prenom,'') prenom
@@ -183,7 +182,6 @@ func registerCommunity(mux *http.ServeMux) {
 		}
 	})
 
-	// ---------- Upcycling Score : points = kg évités x 10 + CO2e évité x 2
 	mux.HandleFunc("GET /api/score", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "particulier", "professionnel")
 		if uid == 0 {
@@ -208,7 +206,6 @@ func registerCommunity(mux *http.ServeMux) {
 		out(w, 200, map[string]any{"score": score, "kg": kg, "co2": co2, "niveau": niveau, "par_materiau": parMat})
 	})
 
-	// ---------- Tutoriel de première connexion
 	mux.HandleFunc("POST /api/tutoriel", func(w http.ResponseWriter, r *http.Request) {
 		if uid := need(w, r); uid != 0 {
 			db.Exec("UPDATE users SET tutoriel_vu=1 WHERE id=?", uid)
@@ -222,7 +219,6 @@ func registerCommunity(mux *http.ServeMux) {
 		}
 	})
 
-	// ---------- Conseils et news (rédigés par les salariés, lisibles par tous les comptes connectés)
 	mux.HandleFunc("GET /api/contenus", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r) == 0 {
 			return
@@ -277,7 +273,6 @@ func registerCommunity(mux *http.ServeMux) {
 		out(w, 200, map[string]string{"ok": "deleted"})
 	})
 
-	// ---------- Forum (tous les comptes ; modération par salariés et admin)
 	mux.HandleFunc("GET /api/forum", func(w http.ResponseWriter, r *http.Request) {
 		if _, role := who(r); role != "" {
 			staff := role == "salarie" || role == "admin"
@@ -337,7 +332,7 @@ func registerCommunity(mux *http.ServeMux) {
 		db.Exec("INSERT INTO forum_messages(sujet_id,user_id,contenu) VALUES(?,?,?)", r.PathValue("id"), uid, b.Contenu)
 		out(w, 201, map[string]string{"ok": "posted"})
 	})
-	// Modération : masquer / rétablir un message, cacher un sujet entier
+
 	mux.HandleFunc("POST /api/forum/messages/{mid}/masquer", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "salarie", "admin") != 0 {
 			db.Exec("UPDATE forum_messages SET modere=1-modere WHERE id=?", r.PathValue("mid"))

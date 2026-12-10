@@ -21,7 +21,7 @@ func (b actBody) valid() bool {
 }
 
 func registerCatalogue(mux *http.ServeMux) {
-	// Catalogue public : activités validées à venir
+
 	mux.HandleFunc("GET /api/activites", func(w http.ResponseWriter, r *http.Request) {
 		uid, _ := who(r)
 		res := rows("SELECT " + actCols + " FROM activites a WHERE a.statut='validee' AND (a.debut IS NULL OR a.debut>=NOW()) ORDER BY a.debut")
@@ -37,7 +37,6 @@ func registerCatalogue(mux *http.ServeMux) {
 		out(w, 200, res)
 	})
 
-	// Un salarié propose une activité (soumise à validation) ; un admin la publie directement
 	mux.HandleFunc("POST /api/activites", func(w http.ResponseWriter, r *http.Request) {
 		uid, role := who(r)
 		if uid == 0 || (role != "salarie" && role != "admin") {
@@ -67,7 +66,7 @@ func registerCatalogue(mux *http.ServeMux) {
 			out(w, 200, rows("SELECT "+actCols+" FROM activites a WHERE a.animateur_id=? ORDER BY a.id DESC", uid))
 		}
 	})
-	// Modifier : repasse en validation (le salarié ne modifie que les siennes)
+
 	mux.HandleFunc("PUT /api/salarie/activites/{id}", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "salarie")
 		if uid == 0 {
@@ -84,7 +83,7 @@ func registerCatalogue(mux *http.ServeMux) {
 		notifyRole("admin", "Activité à valider", "Activité modifiée : "+b.Titre)
 		out(w, 200, map[string]string{"ok": "pending"})
 	})
-	// Supprimer : refusé s'il existe des inscriptions payées
+
 	mux.HandleFunc("DELETE /api/salarie/activites/{id}", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "salarie")
 		if uid == 0 {
@@ -100,7 +99,7 @@ func registerCatalogue(mux *http.ServeMux) {
 		db.Exec("DELETE FROM activites WHERE id=? AND animateur_id=?", r.PathValue("id"), uid)
 		out(w, 200, map[string]string{"ok": "deleted"})
 	})
-	// Liste des inscrits à une de ses activités
+
 	mux.HandleFunc("GET /api/salarie/activites/{id}/inscrits", func(w http.ResponseWriter, r *http.Request) {
 		uid, role := who(r)
 		if uid == 0 || (role != "salarie" && role != "admin") {
@@ -138,7 +137,6 @@ func registerCatalogue(mux *http.ServeMux) {
 		out(w, 200, map[string]string{"ok": st})
 	})
 
-	// Inscription gratuite directe ; si l'activité est payante, 402 => le site enchaîne sur le paiement
 	mux.HandleFunc("POST /api/activites/{id}/inscription", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "particulier", "professionnel")
 		if uid == 0 {
@@ -169,7 +167,7 @@ func registerCatalogue(mux *http.ServeMux) {
 		notify(uid, "Inscription confirmée", "Vous êtes inscrit(e). Retrouvez l'activité dans votre planning.")
 		out(w, 201, map[string]string{"ok": "enrolled"})
 	})
-	// Annulation : seulement pour les activités gratuites (pas de remboursement géré)
+
 	mux.HandleFunc("DELETE /api/activites/{id}/inscription", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "particulier", "professionnel")
 		if uid == 0 {
@@ -188,7 +186,6 @@ func registerCatalogue(mux *http.ServeMux) {
 		out(w, 200, map[string]string{"ok": "cancelled"})
 	})
 
-	// Planning selon le profil : réservations (client), activités animées (salarié), tout (admin)
 	mux.HandleFunc("GET /api/planning", func(w http.ResponseWriter, r *http.Request) {
 		uid, role := who(r)
 		if uid == 0 {

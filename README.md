@@ -54,3 +54,11 @@ docker compose up --build                    # ou ./deploy.sh up
 **Réinitialiser les données** : `docker compose down -v` (efface la base). `./deploy.sh backup` sauvegarde la base, `./deploy.sh package` crée une archive déployable sans secrets.
 
 Les pages statiques `web/*.html` des collègues restent accessibles (`/index.html`, `/user.html`...) et fonctionnent avec leur serveur Gin (`go run ./cmd/server`, port 8090).
+
+## Bloc Sciences (module 1) : reporting et IA
+Dossier `science/` (Python), service `science` du compose, port **8002** (lien « Reporting & IA » dans le back-office).
+- `dataset.py` : génère le dataset (1500 acteurs, 24 prestations, ~2200 inscriptions) dans `science/data/*.csv`.
+- `train.py` : compare 3 modèles de classification (prestation demandée par un acteur), garde le meilleur.
+- `reporting.py` : dashboards acteurs / prestations / modèle dans `rapport.html`.
+- `server.py` : sert le rapport, `POST /api/predict` et le téléchargement des CSV. Au démarrage, `run.py` refait tout.
+Sans Docker : `cd science && pip install -r requirements.txt && python run.py`, puis http://localhost:8002.

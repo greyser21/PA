@@ -62,7 +62,6 @@ function page_doc_pdf() {
     header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="document.pdf"'); echo $r; exit;
 }
 
-// ---------- Annonces (particulier)
 function ad_form($a = [], $action = '') {
     global $MAT;
     $v = fn($k) => e($a[$k] ?? '');
@@ -94,7 +93,6 @@ function page_annonce_modifier() {
 }
 function do_annonce_delete() { act('DELETE', '/api/annonces/' . pid(), null, 'deleted', role() === 'admin' ? '/admin/annonces' : '/mes-annonces'); }
 
-// ---------- Conteneurs
 function page_conteneurs() {
     if (posted()) {
         if (isset($_POST['deposer'])) act('POST', '/api/depots/' . (int)$_POST['deposer'] . '/deposer', null, 'saved', '/conteneurs');
@@ -119,7 +117,6 @@ function page_recuperer() {
     layout('<h1>' . t('retrieve') . '</h1><form method="post" class="row card"><input name="code_barre" placeholder="' . t('barcode') . '" required><button>' . t('retrieve_btn') . '</button></form><h2>' . t('available_items') . '</h2>' . table(['object', 'desc', 'container', 'address'], $rows));
 }
 
-// ---------- Catalogue et planning
 function act_card($a, $mode) {
     $h = '<div class="card"><h3>' . e($a['titre']) . ' ' . ($mode === 'catalog' ? '' : badge($a['statut'])) . '</h3><small>' . t($a['type']) . ' · ' . dt($a['debut']) . ' · ' . e($a['lieu']) . ' · ' . ((float)$a['prix'] > 0 ? money($a['prix']) : t('free')) . ' · ' . (int)$a['inscrits'] . '/' . (int)$a['places'] . ' ' . t('places')
         . ($a['animateur'] ? ' · ' . e(trim($a['animateur'])) : '') . '</small><p>' . nl2br(e($a['description'])) . '</p>';
@@ -149,7 +146,6 @@ function page_planning() {
     layout($h . ($l ? '' : '<p class="muted">' . t('none') . '</p>'));
 }
 
-// ---------- Projets, score, communauté
 function page_projets() {
     global $MAT;
     if (posted()) {
@@ -209,7 +205,6 @@ function page_communaute() {
     layout($h . ($l ? '' : '<p class="muted">' . t('none') . '</p>'));
 }
 
-// ---------- Contrats (professionnel)
 function page_contrats() {
     if (posted()) act('POST', '/api/contrats', ['type' => $_POST['type'] ?? '', 'titre' => $_POST['titre'] ?? '', 'mensuel' => (float)($_POST['mensuel'] ?? 0), 'mois' => (int)($_POST['mois'] ?? 0)], 'contract_requested', '/contrats');
     [, $l] = api('GET', '/api/contrats'); $rows = [];
@@ -222,7 +217,6 @@ function do_contrat_payer() {
     flash('err', api_err($c, $r)); redirect('/contrats');
 }
 
-// ---------- Conseils, news, forum
 function page_contenus($type) {
     [, $l] = api('GET', '/api/contenus?type=' . $type); $h = '<h1>' . t($type === 'conseil' ? 'tips' : 'news') . '</h1>';
     foreach ($l ?: [] as $c) $h .= '<div class="card"><h3>' . e($c['titre']) . '</h3><small>' . dt($c['created']) . ' · ' . e($c['auteur']) . '</small><p>' . nl2br(e($c['corps'])) . '</p></div>';
@@ -254,7 +248,6 @@ function do_forum($a) {
     if ($a === 'cacher') act('POST', "/api/forum/$id/cacher", null, 'saved', "/forum/sujet?id=$id");
 }
 
-// ---------- Espace salarié
 function act_form($a = []) {
     $v = fn($k) => e($a[$k] ?? '');
     return '<form method="post" action="/salarie/activites" class="col card">' . (isset($a['id']) ? hid('id', $a['id']) : '') . '<h3>' . t(isset($a['id']) ? 'edit' : 'new_activity') . '</h3><select name="type">' . opts(['formation', 'atelier', 'evenement', 'service'], $a['type'] ?? 'atelier', '*') . '</select>'

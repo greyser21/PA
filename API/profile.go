@@ -7,7 +7,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Comptes de démarrage définis dans config.json ("seed") : créés s'ils n'existent pas, noms mis à jour sinon
 func seedAccounts(cfg Config) {
 	for _, u := range cfg.Seed {
 		h, _ := bcrypt.GenerateFromPassword([]byte(u.Password), 10)
@@ -19,7 +18,6 @@ func seedAccounts(cfg Config) {
 func registerProfile(mux *http.ServeMux, cfg Config) {
 	seedAccounts(cfg)
 
-	// Tableau de bord : les chiffres dépendent du profil connecté
 	mux.HandleFunc("GET /api/dashboard", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r)
 		if uid == 0 {
@@ -70,7 +68,6 @@ func registerProfile(mux *http.ServeMux, cfg Config) {
 		}
 	})
 
-	// Détail : public si publiée/vendue, sinon réservé au propriétaire, à l'admin et aux salariés
 	mux.HandleFunc("GET /api/annonces/{id}", func(w http.ResponseWriter, r *http.Request) {
 		uid, role := who(r)
 		res := rows(`SELECT id,titre,description,type,materiau,ville,prix,statut,IFNULL(etat,'') etat,IFNULL(projet_potentiel,'') projet_potentiel,created FROM annonces

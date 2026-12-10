@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// notify enregistre une notification dans l'application et tente l'envoi push (OneSignal) si configuré.
 func notify(uid int, titre, msg string) {
 	if uid == 0 {
 		return
@@ -18,7 +17,6 @@ func notify(uid int, titre, msg string) {
 	go pushOneSignal([]int{uid}, titre, msg)
 }
 
-// notifyRole envoie une notification à tous les comptes actifs d'un rôle.
 func notifyRole(role, titre, msg string) int {
 	ids := []int{}
 	for _, r := range rows("SELECT id FROM users WHERE role=? AND actif=1", role) {
@@ -33,7 +31,6 @@ func notifyRole(role, titre, msg string) int {
 	return len(ids)
 }
 
-// pushOneSignal : notification push via l'API OneSignal (les utilisateurs sont identifiés par leur id via OneSignal.login côté navigateur).
 func pushOneSignal(ids []int, titre, msg string) {
 	if appCfg.OneSignal.AppID == "" || appCfg.OneSignal.APIKey == "" {
 		return
@@ -75,7 +72,6 @@ func registerNotifications(mux *http.ServeMux) {
 			out(w, 200, map[string]string{"ok": "read"})
 		}
 	})
-	// Le site PHP lit l'identifiant d'application pour initialiser le SDK push (vide si OneSignal n'est pas configuré)
 	mux.HandleFunc("GET /api/push/config", func(w http.ResponseWriter, r *http.Request) {
 		out(w, 200, map[string]string{"app_id": appCfg.OneSignal.AppID})
 	})

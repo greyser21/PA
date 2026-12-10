@@ -15,7 +15,6 @@ import (
 	"time"
 )
 
-// Appel REST à Stripe (sans SDK : moins de dépendances)
 func stripePost(cfg Config, path string, f url.Values) (map[string]any, error) {
 	req, _ := http.NewRequest("POST", "https://api.stripe.com/v1/"+path, strings.NewReader(f.Encode()))
 	req.SetBasicAuth(cfg.Stripe.SecretKey, "")
@@ -33,7 +32,6 @@ func stripePost(cfg Config, path string, f url.Values) (map[string]any, error) {
 	return m, nil
 }
 
-// Vérifie l'en-tête Stripe-Signature (HMAC-SHA256 de "t.payload", tolérance 5 min)
 func verifySig(payload []byte, header, secret string) bool {
 	var ts string
 	var sigs []string
@@ -63,15 +61,13 @@ func verifySig(payload []byte, header, secret string) bool {
 	return false
 }
 
-// stripeDemo : tant qu'aucune vraie clé Stripe n'est renseignée dans config.json, les paiements sont simulés
-// (la transaction est marquée payée tout de suite). Dès qu'une clé "sk_test_..." ou "sk_live_..." est présente, Stripe est utilisé.
 func stripeDemo(cfg Config) bool {
 	k := cfg.Stripe.SecretKey
 	return !strings.HasPrefix(k, "sk_") || strings.Contains(k, "REMPLACER")
 }
 
 func registerStripe(mux *http.ServeMux, cfg Config) {
-	// Création d'une session Stripe Checkout (encaissement simple : tout est encaissé par UpcycleConnect)
+
 	mux.HandleFunc("POST /api/paiements/checkout", func(w http.ResponseWriter, r *http.Request) {
 		uid, role := who(r)
 		if uid == 0 {
@@ -130,7 +126,7 @@ func registerStripe(mux *http.ServeMux, cfg Config) {
 		tid, _ := res.LastInsertId()
 		tids := strconv.FormatInt(tid, 10)
 
-		if stripeDemo(cfg) { // mode démonstration : pas d'appel à Stripe
+		if stripeDemo(cfg) {
 			if err := fulfil(int(tid), "demo_"+tids); err != nil {
 				out(w, 500, map[string]string{"error": "payment"})
 				return
@@ -169,7 +165,6 @@ func registerStripe(mux *http.ServeMux, cfg Config) {
 		out(w, 200, map[string]any{"url": s["url"]})
 	})
 
-	// Webhook : Stripe confirme les paiements ici (c'est la seule source de vérité en mode réel)
 	mux.HandleFunc("POST /api/stripe/webhook", func(w http.ResponseWriter, r *http.Request) {
 		payload, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 		if !verifySig(payload, r.Header.Get("Stripe-Signature"), cfg.Stripe.WebhookSecret) {
@@ -184,14 +179,14 @@ func registerStripe(mux *http.ServeMux, cfg Config) {
 			http.Error(w, "bad json", 400)
 			return
 		}
-		// idempotence : un événement déjà traité est ignoré
+
 		res, _ := db.Exec("INSERT IGNORE INTO stripe_events(id,type) VALUES(?,?)", ev.ID, ev.Type)
 		if n, _ := res.RowsAffected(); n == 0 {
 			w.WriteHeader(200)
 			return
 		}
 		if err := handleStripeEvent(ev.Type, ev.Data.Object); err != nil {
-			db.Exec("DELETE FROM stripe_events WHERE id=?", ev.ID) // Stripe réessaiera
+			db.Exec("DELETE FROM stripe_events WHERE id=?", ev.ID)
 			http.Error(w, err.Error(), 500)
 			return
 		}
@@ -220,7 +215,6 @@ func handleStripeEvent(typ string, raw json.RawMessage) error {
 	return nil
 }
 
-// fulfil : le paiement est confirmé -> transaction payée, effet métier, notifications, facture PDF envoyée par e-mail.
 func fulfil(tid int, payment string) error {
 	var uid, ref int
 	var tt string
@@ -233,7 +227,7 @@ func fulfil(tid int, payment string) error {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return nil // déjà traitée
+		return nil
 	}
 	switch tt {
 	case "formation":
@@ -241,7 +235,7 @@ func fulfil(tid int, payment string) error {
 		notify(uid, "Inscription confirmée", "Votre paiement est reçu : vous êtes inscrit(e). Retrouvez l'activité dans votre planning.")
 	case "achat_objet":
 		r2, _ := db.Exec("UPDATE annonces SET statut='vendue' WHERE id=? AND statut='validee'", ref)
-		if n, _ := r2.RowsAffected(); n == 0 { // l'objet a été vendu entre-temps : paiement à rembourser
+		if n, _ := r2.RowsAffected(); n == 0 {
 			db.Exec("UPDATE transactions SET statut='echoue' WHERE id=?", tid)
 			notifyRole("admin", "Paiement à rembourser", fmt.Sprintf("La transaction #%d concerne un objet déjà vendu.", tid))
 			return nil

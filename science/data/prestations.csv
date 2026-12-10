@@ -1,0 +1,25 @@
+id,titre,type,prix,places,sessions,date
+1,Initiation à la menuiserie upcycling,formation,80,12,5,2026-01-28
+2,Certification restauration de meubles,formation,220,10,3,2026-02-11
+3,Formation soudure et métal recyclé,formation,180,8,6,2026-02-23
+4,Gestion d'un atelier de réemploi,formation,150,15,4,2026-03-09
+5,Couture et textile circulaire,formation,90,14,6,2026-03-21
+6,Valoriser le verre et la céramique,formation,70,12,4,2026-04-08
+7,Atelier palettes : fabriquer un salon de jardin,atelier,35,16,4,2026-04-19
+8,Atelier customisation de vêtements,atelier,25,18,4,2026-05-04
+9,Atelier luminaires en matériaux de récup,atelier,30,14,6,2026-05-19
+10,Atelier cartonnage créatif,atelier,15,20,3,2026-05-30
+11,Atelier réparation de petit électroménager,atelier,20,16,5,2026-06-15
+12,Atelier jardinières en bois recyclé,atelier,28,15,3,2026-06-28
+13,Journée portes ouvertes UpcycleConnect,evenement,0,120,4,2026-07-10
+14,Marché de l'upcycling de printemps,evenement,5,200,5,2026-07-28
+15,Conférence : économie circulaire locale,evenement,0,90,3,2026-08-11
+16,Défilé de mode upcyclée,evenement,10,80,5,2026-08-26
+17,Forum des artisans du réemploi,evenement,12,100,6,2026-09-07
+18,Course aux déchets (collecte citoyenne),evenement,0,150,6,2026-09-23
+19,Conseil personnalisé : valoriser vos objets,service,40,20,5,2026-10-04
+20,Audit réemploi pour entreprise,service,450,6,3,2026-10-18
+21,Collecte à domicile d'objets volumineux,service,35,30,5,2026-11-04
+22,Diagnostic matériaux d'un atelier,service,120,10,5,2026-11-17
+23,Mise en relation artisans / fournisseurs,service,60,25,6,2026-11-29
+24,Accompagnement projet upcycling,service,90,12,5,2026-12-12

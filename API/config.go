@@ -44,7 +44,6 @@ type Config struct {
 	StorageDir string `json:"storage_dir"`
 }
 
-// loadConfig lit config.json (ou le fichier indiqué par la variable CONFIG).
 func loadConfig() Config {
 	path := os.Getenv("CONFIG")
 	if path == "" {
@@ -65,7 +64,7 @@ func loadConfig() Config {
 		c.Stripe.BaseURL = "http://localhost:8000"
 	}
 	if c.Stripe.CommissionPct <= 0 {
-		c.Stripe.CommissionPct = 7 // commission UpcycleConnect : 5 à 10 %
+		c.Stripe.CommissionPct = 7
 	}
 	if c.StorageDir == "" {
 		c.StorageDir = "data/documents"

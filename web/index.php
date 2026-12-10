@@ -1,12 +1,11 @@
 <?php
-// Point d'entrée unique (URL rewriting via .htaccess). Même code pour le site (APP_MODE=site) et le back-office (APP_MODE=admin).
 require __DIR__ . '/inc/core.php';
 foreach (['pages_public', 'pages_client', 'pages_admin'] as $f) require __DIR__ . '/inc/' . $f . '.php';
 
 if (isset($_GET['lang'])) { $_SESSION['lang'] = preg_replace('/[^a-zA-Z-]/', '', $_GET['lang']); }
 $lang = $_SESSION['lang'] ?? 'fr';
 [$tc, $T] = api('GET', '/api/translations/' . rawurlencode($lang));
-if ($tc !== 200 || !is_array($T)) { // API injoignable
+if ($tc !== 200 || !is_array($T)) {
     http_response_code(503);
     echo '<!doctype html><meta charset="utf-8"><title>503</title><body style="font-family:sans-serif;text-align:center;margin-top:15vh"><h1>503</h1><p>Service temporairement indisponible. Please try again in a moment.</p></body>';
     exit;
@@ -16,7 +15,6 @@ $path = rtrim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/') ?: '/';
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 $C = ['particulier', 'professionnel']; $ALL = '*';
 
-// chemin => [rôles autorisés (null = public, '*' = tout compte connecté), fonction, POST uniquement ?]
 $R = [
     '/login' => [null, 'page_login'], '/logout' => [null, 'page_logout'],
     '/annonce' => [null, 'page_annonce'],
@@ -64,6 +62,7 @@ if ($APP_MODE === 'site') {
         '/admin/documents' => [$A, 'page_adm_documents'], '/admin/notifications' => [$A, 'page_adm_notifications'],
         '/admin/communaute' => [$A, 'page_communaute'], '/admin/projet/avant' => [$A, fn() => act('POST', '/api/admin/projets/' . pid() . '/avant', null, 'saved', '/projet?id=' . pid()), true],
         '/admin/traductions' => [$A, 'page_adm_traductions'],
+        '/admin/reporting' => [$A, fn() => redirect(getenv('SCIENCE_URL') ?: 'http://localhost:8002')],
     ];
 }
 

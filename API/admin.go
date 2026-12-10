@@ -15,7 +15,6 @@ var roles = map[string]bool{"particulier": true, "professionnel": true, "salarie
 var langRe = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
 
 func registerAdmin(mux *http.ServeMux) {
-	// ---------- Utilisateurs
 	mux.HandleFunc("GET /api/admin/users", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") == 0 {
 			return
@@ -32,7 +31,6 @@ func registerAdmin(mux *http.ServeMux) {
 		}
 		out(w, 200, rows("SELECT id,email,role,IFNULL(prenom,'') prenom,IFNULL(nom,'') nom,actif,created FROM users WHERE "+where+" ORDER BY id", args...))
 	})
-	// Création d'un compte avec n'importe quel profil (seul moyen de créer salariés et admins)
 	mux.HandleFunc("POST /api/admin/users", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") == 0 {
 			return
@@ -67,7 +65,7 @@ func registerAdmin(mux *http.ServeMux) {
 			out(w, 400, map[string]string{"error": "invalid"})
 			return
 		}
-		if id == me && (b.Role != "admin" || !b.Actif) { // un admin ne peut pas se retirer ses propres droits
+		if id == me && (b.Role != "admin" || !b.Actif) {
 			out(w, 409, map[string]string{"error": "self"})
 			return
 		}
@@ -100,7 +98,7 @@ func registerAdmin(mux *http.ServeMux) {
 			return
 		}
 		tx.Exec("DELETE FROM sessions WHERE user_id=?", id)
-		if _, err := tx.Exec("DELETE FROM users WHERE id=?", id); err != nil { // clés étrangères : l'historique empêche la suppression
+		if _, err := tx.Exec("DELETE FROM users WHERE id=?", id); err != nil {
 			tx.Rollback()
 			out(w, 409, map[string]string{"error": "has data"})
 			return
@@ -109,7 +107,6 @@ func registerAdmin(mux *http.ServeMux) {
 		out(w, 200, map[string]string{"ok": "deleted"})
 	})
 
-	// ---------- Compteurs de validations en attente
 	mux.HandleFunc("GET /api/admin/validations", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") == 0 {
 			return
@@ -128,7 +125,6 @@ func registerAdmin(mux *http.ServeMux) {
 		out(w, 200, m)
 	})
 
-	// ---------- Contrats (admin) : brouillon -> actif (PDF généré) -> termine
 	mux.HandleFunc("GET /api/admin/contrats", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") != 0 {
 			out(w, 200, rows(`SELECT c.id,c.user_id,u.email,c.type,IFNULL(c.titre,'') titre,c.montant,c.debut,c.fin,c.statut,c.paye
@@ -194,7 +190,6 @@ func registerAdmin(mux *http.ServeMux) {
 		}
 		out(w, 200, map[string]string{"ok": "done"})
 	})
-	// Côté professionnel : voir ses contrats et en demander (publicité / partenariat)
 	mux.HandleFunc("GET /api/contrats", func(w http.ResponseWriter, r *http.Request) {
 		if uid := need(w, r, "professionnel"); uid != 0 {
 			out(w, 200, rows("SELECT id,type,IFNULL(titre,'') titre,montant,debut,fin,statut,paye FROM contrats WHERE user_id=? ORDER BY id DESC", uid))
@@ -222,12 +217,10 @@ func registerAdmin(mux *http.ServeMux) {
 		out(w, 201, map[string]string{"ok": "requested"})
 	})
 
-	// ---------- Finance
 	mux.HandleFunc("GET /api/admin/finance", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") == 0 {
 			return
 		}
-		// chiffre d'affaires UpcycleConnect = commissions sur les ventes d'objets + montants des prestations (formations, contrats)
 		const ca = "IF(type='achat_objet',commission,montant)"
 		var total, commissions, reverser, charges float64
 		var nb int
@@ -279,7 +272,6 @@ func registerAdmin(mux *http.ServeMux) {
 		}
 	})
 
-	// ---------- Conteneurs
 	mux.HandleFunc("GET /api/admin/conteneurs", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") != 0 {
 			out(w, 200, rows(`SELECT c.id,c.nom,c.adresse,c.capacite,c.actif,
@@ -332,7 +324,6 @@ func registerAdmin(mux *http.ServeMux) {
 		db.Exec("DELETE FROM conteneurs WHERE id=?", r.PathValue("id"))
 		out(w, 200, map[string]string{"ok": "deleted"})
 	})
-	// Codes d'ouverture et codes-barres générés ; régénération possible tant que l'objet n'est pas récupéré
 	mux.HandleFunc("GET /api/admin/codes", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") != 0 {
 			out(w, 200, rows(`SELECT d.id,d.objet,d.statut,d.code_ouverture,d.code_barre,u.email,c.nom conteneur FROM depots d
@@ -361,7 +352,6 @@ func registerAdmin(mux *http.ServeMux) {
 		}
 	})
 
-	// ---------- Notifications envoyées par l'admin
 	mux.HandleFunc("POST /api/admin/notifications", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") == 0 {
 			return
@@ -402,7 +392,6 @@ func registerAdmin(mux *http.ServeMux) {
 		}
 	})
 
-	// ---------- Catalogue (gestion complète par l'admin)
 	mux.HandleFunc("GET /api/admin/catalogue", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") != 0 {
 			out(w, 200, rows("SELECT "+actCols+" FROM activites a ORDER BY a.debut DESC,a.id DESC"))
@@ -436,7 +425,6 @@ func registerAdmin(mux *http.ServeMux) {
 		out(w, 200, map[string]string{"ok": "deleted"})
 	})
 
-	// ---------- Traductions : modifier un texte, ajouter / supprimer une langue sans toucher au code
 	mux.HandleFunc("GET /api/admin/traductions/{lang}", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") != 0 {
 			out(w, 200, rows(`SELECT f.k,f.v fr,IFNULL(t.v,'') v FROM translations f LEFT JOIN translations t ON t.k=f.k AND t.lang=? WHERE f.lang='fr' ORDER BY f.k`, r.PathValue("lang")))
@@ -465,7 +453,6 @@ func registerAdmin(mux *http.ServeMux) {
 			out(w, 400, map[string]string{"error": "invalid"})
 			return
 		}
-		// la nouvelle langue démarre avec les textes français, à traduire ensuite
 		db.Exec("INSERT IGNORE INTO translations(lang,k,v) SELECT ?,k,v FROM translations WHERE lang='fr'", b.Code)
 		out(w, 201, map[string]string{"ok": "created"})
 	})

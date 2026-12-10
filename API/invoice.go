@@ -15,7 +15,6 @@ import (
 
 var appCfg Config
 
-// PDF-BEGIN (PDF minimal écrit à la main : police Helvetica, texte en cp1252)
 func pdfEsc(s string) string {
 	var b strings.Builder
 	for _, r := range s {
@@ -70,9 +69,6 @@ func makePDF(lines []string) []byte {
 	return b.Bytes()
 }
 
-// PDF-END
-
-// storeDocument génère le PDF, en conserve un double sur disque et l'enregistre dans la table documents.
 func storeDocument(uid int, typ, nom string, lines []string, tid int) ([]byte, bool) {
 	pdf := makePDF(lines)
 	dir := appCfg.StorageDir
@@ -99,7 +95,7 @@ func storeDocument(uid int, typ, nom string, lines []string, tid int) ([]byte, b
 func sendInvoiceMail(to, num string, pdf []byte) error {
 	m := appCfg.SMTP
 	if m.Host == "" {
-		m.Host, m.Port = "mail", 1025 // Mailpit du docker-compose par défaut
+		m.Host, m.Port = "mail", 1025
 	}
 	if m.Port == 0 {
 		m.Port = 25
@@ -126,7 +122,6 @@ func sendInvoiceMail(to, num string, pdf []byte) error {
 	return smtp.SendMail(fmt.Sprintf("%s:%d", m.Host, m.Port), auth, m.From, []string{to}, b.Bytes())
 }
 
-// createInvoice : appelée une fois le paiement confirmé. PDF + copie conservée + e-mail au client.
 func createInvoice(tid, uid int, tt string, ref int, montant float64) {
 	var email string
 	db.QueryRow("SELECT email FROM users WHERE id=?", uid).Scan(&email)

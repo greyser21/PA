@@ -1,0 +1,219 @@
+{
+  "modele": "Random Forest",
+  "classes": [
+    "atelier",
+    "evenement",
+    "formation",
+    "service"
+  ],
+  "n_total": 1500,
+  "n_train": 1200,
+  "n_test": 300,
+  "accuracy": 0.6867,
+  "f1_macro": 0.6659,
+  "baseline_accuracy": 0.3667,
+  "comparaison": {
+    "Régression logistique": {
+      "cv_f1_macro": 0.665,
+      "cv_std": 0.0097
+    },
+    "Random Forest": {
+      "cv_f1_macro": 0.667,
+      "cv_std": 0.0196
+    },
+    "Gradient Boosting": {
+      "cv_f1_macro": 0.6335,
+      "cv_std": 0.0143
+    }
+  },
+  "rapport": {
+    "atelier": {
+      "precision": 0.6234567901234568,
+      "recall": 0.9181818181818182,
+      "f1-score": 0.7426470588235294,
+      "support": 110.0
+    },
+    "evenement": {
+      "precision": 0.7837837837837838,
+      "recall": 0.3918918918918919,
+      "f1-score": 0.5225225225225225,
+      "support": 74.0
+    },
+    "formation": {
+      "precision": 0.7288135593220338,
+      "recall": 0.6935483870967742,
+      "f1-score": 0.7107438016528925,
+      "support": 62.0
+    },
+    "service": {
+      "precision": 0.7857142857142857,
+      "recall": 0.6111111111111112,
+      "f1-score": 0.6875,
+      "support": 54.0
+    },
+    "accuracy": 0.6866666666666666,
+    "macro avg": {
+      "precision": 0.73044210473589,
+      "recall": 0.6536833020703988,
+      "f1-score": 0.6658533457497361,
+      "support": 300.0
+    },
+    "weighted avg": {
+      "precision": 0.7139841967337258,
+      "recall": 0.6866666666666666,
+      "f1-score": 0.671829862799114,
+      "support": 300.0
+    }
+  },
+  "matrice_confusion": [
+    [
+      101,
+      2,
+      4,
+      3
+    ],
+    [
+      42,
+      29,
+      2,
+      1
+    ],
+    [
+      9,
+      5,
+      43,
+      5
+    ],
+    [
+      10,
+      1,
+      10,
+      33
+    ]
+  ],
+  "importances": [
+    [
+      "type_acteur",
+      0.3659
+    ],
+    [
+      "score_upcycling",
+      0.0049
+    ],
+    [
+      "nb_projets",
+      0.0025
+    ],
+    [
+      "canal_acquisition",
+      0.0023
+    ],
+    [
+      "anciennete_mois",
+      0.0022
+    ],
+    [
+      "materiau_pref",
+      0.0009
+    ],
+    [
+      "ville",
+      -0.0007
+    ],
+    [
+      "nb_depots",
+      -0.0013
+    ],
+    [
+      "nb_annonces",
+      -0.0048
+    ],
+    [
+      "budget_mensuel",
+      -0.005
+    ],
+    [
+      "visites_mois",
+      -0.0059
+    ],
+    [
+      "age",
+      -0.0123
+    ]
+  ],
+  "categories": {
+    "type_acteur": [
+      "artisan",
+      "association",
+      "entreprise",
+      "particulier"
+    ],
+    "ville": [
+      "Bordeaux",
+      "Lille",
+      "Lyon",
+      "Marseille",
+      "Montreuil",
+      "Nantes",
+      "Paris",
+      "Toulouse"
+    ],
+    "materiau_pref": [
+      "bois",
+      "carton",
+      "metal",
+      "plastique",
+      "tissu",
+      "verre"
+    ],
+    "canal_acquisition": [
+      "bouche_a_oreille",
+      "evenement",
+      "partenaire",
+      "recherche_web",
+      "reseaux_sociaux"
+    ]
+  },
+  "plages": {
+    "age": [
+      16.0,
+      75.0,
+      38.0
+    ],
+    "anciennete_mois": [
+      0.0,
+      48.0,
+      7.0
+    ],
+    "nb_annonces": [
+      0.0,
+      23.0,
+      4.0
+    ],
+    "nb_depots": [
+      0.0,
+      15.0,
+      3.0
+    ],
+    "nb_projets": [
+      0.0,
+      8.0,
+      2.0
+    ],
+    "budget_mensuel": [
+      5.0,
+      2112.0,
+      51.0
+    ],
+    "visites_mois": [
+      0.0,
+      22.0,
+      7.0
+    ],
+    "score_upcycling": [
+      0.0,
+      365.0,
+      99.0
+    ]
+  }
+}

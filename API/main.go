@@ -22,7 +22,6 @@ func out(w http.ResponseWriter, code int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
-// body décode le JSON de la requête (limité à 1 Mo).
 func body(r *http.Request, v any) {
 	json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v)
 }
@@ -56,7 +55,6 @@ func rows(q string, args ...any) []map[string]any {
 	return res
 }
 
-// who renvoie l'utilisateur de la session (jeton valable 30 jours, compte actif).
 func who(r *http.Request) (int, string) {
 	t := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if t == "" {
@@ -90,7 +88,7 @@ func main() {
 
 	var n int
 	db.QueryRow("SELECT COUNT(*) FROM users WHERE role='admin'").Scan(&n)
-	if n == 0 { // compte admin de démo
+	if n == 0 {
 		h, _ := bcrypt.GenerateFromPassword([]byte("admin123"), 10)
 		db.Exec("INSERT INTO users(email,password,role) VALUES('admin@upcycle.test',?,'admin')", string(h))
 	}
@@ -139,7 +137,6 @@ func main() {
 		out(w, 200, map[string]string{"ok": "bye"})
 	})
 
-	// Recherche d'annonces avec filtres (matériau, ville, type, état, projet potentiel, mot-clé)
 	mux.HandleFunc("GET /api/annonces", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		where, args := "statut='validee'", []any{}
@@ -209,7 +206,6 @@ func main() {
 				WHERE a.statut='en_attente' ORDER BY a.id`))
 		}
 	})
-	// Inventaire complet (tous statuts) pour l'administration
 	mux.HandleFunc("GET /api/admin/annonces/toutes", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") != 0 {
 			out(w, 200, rows(`SELECT a.id,a.titre,a.type,a.materiau,a.ville,a.prix,a.statut,u.email FROM annonces a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 300`))
@@ -239,7 +235,6 @@ func main() {
 		out(w, 200, map[string]string{"ok": st})
 	})
 
-	// i18n : traductions en base ; la langue demandée complète le français (aucune clé manquante)
 	mux.HandleFunc("GET /api/langues", func(w http.ResponseWriter, r *http.Request) {
 		out(w, 200, rows("SELECT DISTINCT lang FROM translations ORDER BY lang"))
 	})

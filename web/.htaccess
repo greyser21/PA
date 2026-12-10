@@ -1,7 +1,6 @@
 DirectoryIndex index.php
 Options -Indexes
 RewriteEngine On
-# le code applicatif n'est jamais servi directement
 RewriteRule ^inc(/|$) index.php [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L]

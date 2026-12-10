@@ -58,7 +58,6 @@ func registerAccount(mux *http.ServeMux, cfg Config) {
 		out(w, 200, map[string]string{"ok": "saved"})
 	})
 
-	// Modifier une annonce la remet en validation (propriétaire uniquement, pas si déjà vendue)
 	mux.HandleFunc("PUT /api/annonces/{id}", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "particulier")
 		if uid == 0 {

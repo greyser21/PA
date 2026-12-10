@@ -1,5 +1,4 @@
 <?php
-// Noyau commun : session, appels API, traductions, mise en page. Le même code sert le site (APP_MODE=site) et le back-office (APP_MODE=admin).
 $APP_MODE = getenv('APP_MODE') === 'admin' ? 'admin' : 'site';
 ini_set('display_errors', '0');
 session_name($APP_MODE === 'admin' ? 'uc_admin' : 'uc_site');
@@ -19,28 +18,25 @@ function api($method, $path, $data = null, $token = null) {
 function e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function miss($k) { if (($f = getenv('UC_I18N_LOG')) && !isset($GLOBALS['T'][$k])) file_put_contents($f, $k . "\n", FILE_APPEND); }
 function t($k) { global $T; miss($k); return e($T[$k] ?? $k); }
-function tr($k) { global $T; miss($k); return $T[$k] ?? $k; }   // version non échappée   // version non échappée (pour les attributs déjà échappés par e())
+function tr($k) { global $T; miss($k); return $T[$k] ?? $k; }
 function redirect($u) { header('Location: ' . $u); exit; }
 function money($v) { return number_format((float)$v, 2, ',', ' ') . ' €'; }
 function dt($v) { return $v ? e(substr((string)$v, 0, 16)) : ''; }
 function role() { return $_SESSION['role'] ?? ''; }
 function logged() { return !empty($_SESSION['token']); }
 
-// Messages affichés une fois après une redirection
 function flash($type, $text) { $_SESSION['flash'][] = [$type, $text]; }
 function api_err($code, $r) {
     global $T;
     $k = 'err_' . preg_replace('/[^a-z_]/', '_', strtolower((string)($r['error'] ?? '')));
     return $T[$k] ?? ($T['err_generic'] ?? 'Erreur');
 }
-// Appelle l'API puis affiche un message de succès ou d'erreur ; redirige ensuite (modèle POST-redirect-GET)
 function act($method, $path, $data, $okKey, $to) {
     [$c, $r] = api($method, $path, $data);
     if ($c >= 200 && $c < 300) flash('ok', tr($okKey)); else flash('err', api_err($c, $r));
     redirect($to);
 }
 
-// Un seul appel dashboard par requête : sert au menu (notifications non lues) et au tutoriel
 function dash() {
     static $d = null;
     if ($d === null) {
@@ -51,7 +47,6 @@ function dash() {
     return $d;
 }
 
-// CSRF
 function csrf() { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
 function csrf_check() {
     $t = $_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF'] ?? '');
@@ -99,7 +94,7 @@ function nav_links() {
         return [['/admin', 'dashboard'], ['/admin/utilisateurs', 'users'], ['/admin/annonces', 'ads'], ['/admin/depots', 'admin_deposits'], ['/admin/conteneurs', 'containers'],
             ['/admin/codes', 'codes'], ['/admin/activites', 'admin_activities'], ['/admin/catalogue', 'catalog'], ['/planning', 'planning'], ['/admin/contrats', 'contracts'],
             ['/admin/finance', 'finance'], ['/admin/documents', 'documents'], ['/admin/notifications', 'notifications'], ['/admin/communaute', 'community'],
-            ['/forum', 'forum'], ['/admin/traductions', 'translations']];
+            ['/forum', 'forum'], ['/admin/reporting', 'reporting'], ['/admin/traductions', 'translations']];
     }
     return [['/annonces', 'ads']];
 }
@@ -123,7 +118,6 @@ function layout($body) {
     $lg = '';
     foreach ($langs ?: [] as $l) $lg .= '<a href="?lang=' . e($l['lang']) . '">' . strtoupper(e($l['lang'])) . '</a> ';
 
-    // Notifications push (OneSignal) : activées seulement si un app_id est configuré
     $push = '';
     if (logged()) {
         if (!isset($_SESSION['push']) || $_SESSION['push'][0] < time() - 300) { [, $pc] = api('GET', '/api/push/config'); $_SESSION['push'] = [time(), $pc['app_id'] ?? '']; }
@@ -135,7 +129,6 @@ function layout($body) {
     $html = '<!doctype html><html lang="' . e($lang) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UpcycleConnect</title><style>' . css() . '</style></head><body class="' . $APP_MODE . '">
 <header><a class="brand" href="/"><img src="/logo.jpg" alt="">UpcycleConnect' . $bo . '</a><nav>' . $nav . '</nav><span class="langs">' . $lg . '</span></header>
 <main>' . $flash . $body . '</main><footer>UpcycleConnect · ' . t('footer') . '</footer>' . $tuto . $push . '</body></html>';
-    // jeton CSRF injecté dans tous les formulaires POST
     $html = preg_replace('/(<form\b[^>]*method=["\']post["\'][^>]*>)/i', '$1<input type="hidden" name="_csrf" value="' . $csrf . '">', $html);
     echo $html;
 }
@@ -145,7 +138,7 @@ function css() {
 @font-face{font-family:"DM Sans";font-weight:700;src:url("/fonts/dm-sans-latin-700-normal.woff2") format("woff2")}
 @font-face{font-family:"Bricolage Grotesque";font-weight:700;src:url("/fonts/bricolage-grotesque-latin-700-normal.woff2") format("woff2")}
 :root{--forest:#123B28;--green:#1F7A4D;--mint:#E6F1E8;--cream:#F7F8F3;--ink:#18231C;--muted:#56655B;--line:#DCE5DD;--red:#b71c1c}
-*{box-sizing:border-box}body{font-family:"DM Sans",system-ui,sans-serif;margin:0;color:var(--ink);background:var(--cream);min-height:100vh;display:flex;flex-direction:column}
+*{box-sizing:border-box}body{font-family:"DM Sans",system-ui,sans-serif;margin:0;color:var(--ink);background:var(--cream) url(/img/pattern.svg) repeat;min-height:100vh;display:flex;flex-direction:column}
 body.admin{--forest:#1d2b3a;--green:#2c6e91;--mint:#e4eef4}
 h1,h2,h3{font-family:"Bricolage Grotesque","DM Sans",sans-serif;letter-spacing:-.02em}
 header{background:var(--forest);padding:10px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -176,7 +169,6 @@ button{background:var(--green);color:#fff;border:0;cursor:pointer;font-weight:70
 @media(max-width:640px){header{padding:10px 14px}.hero{padding:28px 20px}.hero h1{font-size:1.7em}}';
 }
 
-// Tutoriel de première connexion : fenêtre bloquante, 1 étape par bloc, marqué « vu » à la fin ou en le passant
 function tutorial() {
     $steps = ['tuto_1', 'tuto_2', 'tuto_3_' . role(), 'tuto_4'];
     $h = '<div class="tuto" id="tuto"><div class="box">';

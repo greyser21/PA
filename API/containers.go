@@ -17,7 +17,6 @@ func digits(n int) string {
 	return s
 }
 
-// need renvoie l'id de l'utilisateur si connecté et si son rôle est autorisé (sinon écrit l'erreur et renvoie 0)
 func need(w http.ResponseWriter, r *http.Request, roles ...string) int {
 	uid, role := who(r)
 	if uid == 0 {
@@ -36,7 +35,6 @@ func need(w http.ResponseWriter, r *http.Request, roles ...string) int {
 	return uid
 }
 
-// newCodes attribue un code d'ouverture et un code-barres uniques (l'index UNIQUE sur code_barre garantit l'unicité).
 func newCodes(depotID string) (string, string, bool) {
 	for i := 0; i < 8; i++ {
 		open, bar := digits(6), "UC"+digits(10)

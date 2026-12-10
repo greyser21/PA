@@ -1,7 +1,5 @@
 package main
 
-// seedTranslations : textes français / anglais de départ.
-// INSERT IGNORE : les textes déjà présents (ou modifiés depuis le back-office) ne sont jamais écrasés.
 func seedTranslations() {
 	for _, t := range [][3]string{
 		{"CO\u2082e", "CO₂e", "CO₂e"},
@@ -313,6 +311,7 @@ func seedTranslations() {
 		{"tile_score", "Mon impact", "My impact"},
 		{"tips", "Conseils", "Tips"},
 		{"title", "Titre", "Title"},
+		{"reporting", "Reporting & IA", "Reporting & AI"},
 		{"to_pay_sellers", "À reverser aux vendeurs", "To pay out to sellers"},
 		{"to_validate", "À valider", "To review"},
 		{"topic", "Sujet", "Topic"},

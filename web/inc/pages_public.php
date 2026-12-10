@@ -54,7 +54,7 @@ function page_login() {
         [$c, $r] = api('POST', '/api/login', ['email' => $_POST['email'] ?? '', 'password' => $_POST['password'] ?? '']);
         if ($c === 200) {
             $isAdmin = $r['role'] === 'admin';
-            if ($isAdmin !== ($APP_MODE === 'admin')) { // chaque application n'accepte que ses profils
+            if ($isAdmin !== ($APP_MODE === 'admin')) {
                 $bo = getenv('BACKOFFICE_URL') ?: 'http://localhost:8001';
                 flash('err', $isAdmin ? tr('use_backoffice') . ' ' . $bo : tr('not_admin'));
                 api('POST', '/api/logout', null, $r['token']);
@@ -101,7 +101,6 @@ function page_pay_ok() {
 }
 function page_pay_cancel() { layout('<div class="card center"><h1>' . t('payment_cancel') . '</h1><p><a class="btn dark" href="/annonces">' . t('ads') . '</a></p></div>'); }
 
-// Stripe appelle cette adresse : le corps brut et la signature sont transmis tels quels à l'API, qui vérifie la signature
 function page_webhook() {
     $ch = curl_init((getenv('API_URL') ?: 'http://api:8080') . '/api/stripe/webhook');
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => file_get_contents('php://input'),
