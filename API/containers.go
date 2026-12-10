@@ -2,9 +2,10 @@ package main
 
 import (
 	"crypto/rand"
-	"encoding/json"
+	"fmt"
 	"math/big"
 	"net/http"
+	"strings"
 )
 
 func digits(n int) string {
@@ -35,77 +36,125 @@ func need(w http.ResponseWriter, r *http.Request, roles ...string) int {
 	return uid
 }
 
+// newCodes attribue un code d'ouverture et un code-barres uniques (l'index UNIQUE sur code_barre garantit l'unicité).
+func newCodes(depotID string) (string, string, bool) {
+	for i := 0; i < 8; i++ {
+		open, bar := digits(6), "UC"+digits(10)
+		if _, err := db.Exec("UPDATE depots SET code_ouverture=?,code_barre=? WHERE id=?", open, bar, depotID); err == nil {
+			return open, bar, true
+		}
+	}
+	return "", "", false
+}
+
 func registerContainers(mux *http.ServeMux) {
-	db.Exec(`CREATE TABLE IF NOT EXISTS conteneurs(id INT AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(80), adresse VARCHAR(150))`)
-	db.Exec(`CREATE TABLE IF NOT EXISTS depots(id INT AUTO_INCREMENT PRIMARY KEY, user_id INT, conteneur_id INT, objet VARCHAR(150), description TEXT,
-		statut ENUM('en_attente','valide','refuse','depose','recupere') DEFAULT 'en_attente', code_ouverture CHAR(6), code_barre VARCHAR(20) UNIQUE, pro_id INT NULL,
-		created DATETIME DEFAULT CURRENT_TIMESTAMP)`)
 	var n int
 	db.QueryRow("SELECT COUNT(*) FROM conteneurs").Scan(&n)
 	if n == 0 {
 		db.Exec("INSERT INTO conteneurs(nom,adresse) VALUES('Box Paris 10','174 rue La Fayette, Paris 10e'),('Box Montreuil','Entrepôt de Montreuil')")
 	}
-	tr := map[string][2]string{
-		"containers": {"Conteneurs", "Containers"}, "object": {"Objet", "Item"}, "request": {"Demander un dépôt", "Request a drop-off"},
-		"my_requests": {"Mes demandes", "My requests"}, "open_code": {"Code d'ouverture", "Opening code"}, "barcode": {"Code-barres", "Barcode"},
-		"mark_deposited": {"J'ai déposé l'objet", "I dropped the item"}, "retrieve": {"Récupérer", "Pick up"},
-		"available": {"Objets disponibles", "Available items"}, "scan": {"Code-barres de l'objet", "Item barcode"},
-		"admin_deposits": {"Demandes de dépôt", "Drop-off requests"}, "status": {"Statut", "Status"},
-	}
-	for k, v := range tr {
-		db.Exec("INSERT IGNORE INTO translations VALUES('fr',?,?),('en',?,?)", k, v[0], k, v[1])
-	}
 
 	mux.HandleFunc("GET /api/conteneurs", func(w http.ResponseWriter, r *http.Request) {
-		out(w, 200, rows("SELECT id,nom,adresse FROM conteneurs"))
+		out(w, 200, rows("SELECT id,nom,adresse FROM conteneurs WHERE actif=1 ORDER BY nom"))
 	})
+
 	mux.HandleFunc("POST /api/depots", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "particulier")
 		if uid == 0 {
 			return
 		}
 		var b struct {
-			ConteneurID       int `json:"conteneur_id"`
+			ConteneurID        int `json:"conteneur_id"`
 			Objet, Description string
 		}
-		json.NewDecoder(r.Body).Decode(&b)
-		db.Exec("INSERT INTO depots(user_id,conteneur_id,objet,description) VALUES(?,?,?,?)", uid, b.ConteneurID, b.Objet, b.Description)
+		body(r, &b)
+		var ok int
+		db.QueryRow("SELECT COUNT(*) FROM conteneurs WHERE id=? AND actif=1", b.ConteneurID).Scan(&ok)
+		if ok == 0 || strings.TrimSpace(b.Objet) == "" {
+			out(w, 400, map[string]string{"error": "invalid"})
+			return
+		}
+		db.Exec("INSERT INTO depots(user_id,conteneur_id,objet,description) VALUES(?,?,?,?)", uid, b.ConteneurID, strings.TrimSpace(b.Objet), b.Description)
+		notifyRole("admin", "Dépôt à vérifier", "Nouvelle demande de dépôt : "+b.Objet)
 		out(w, 201, map[string]string{"ok": "pending"})
 	})
+
 	mux.HandleFunc("GET /api/depots/mine", func(w http.ResponseWriter, r *http.Request) {
 		if uid := need(w, r, "particulier"); uid != 0 {
-			out(w, 200, rows("SELECT id,objet,statut,IFNULL(code_ouverture,'') code_ouverture,IFNULL(code_barre,'') code_barre FROM depots WHERE user_id=? ORDER BY id DESC", uid))
+			out(w, 200, rows(`SELECT d.id,d.objet,d.statut,IFNULL(d.code_ouverture,'') code_ouverture,IFNULL(d.code_barre,'') code_barre,IFNULL(c.nom,'') conteneur
+				FROM depots d LEFT JOIN conteneurs c ON c.id=d.conteneur_id WHERE d.user_id=? ORDER BY d.id DESC`, uid))
 		}
 	})
+
 	mux.HandleFunc("POST /api/depots/{id}/deposer", func(w http.ResponseWriter, r *http.Request) {
-		if uid := need(w, r, "particulier"); uid != 0 {
-			db.Exec("UPDATE depots SET statut='depose' WHERE id=? AND user_id=? AND statut='valide'", r.PathValue("id"), uid)
-			out(w, 200, map[string]string{"ok": "depose"})
+		uid := need(w, r, "particulier")
+		if uid == 0 {
+			return
 		}
+		res, _ := db.Exec("UPDATE depots SET statut='depose' WHERE id=? AND user_id=? AND statut='valide'", r.PathValue("id"), uid)
+		if c, _ := res.RowsAffected(); c > 0 {
+			var objet, conteneur string
+			db.QueryRow("SELECT d.objet,IFNULL(c.nom,'') FROM depots d LEFT JOIN conteneurs c ON c.id=d.conteneur_id WHERE d.id=?", r.PathValue("id")).Scan(&objet, &conteneur)
+			notifyRole("professionnel", "Nouvel objet disponible", objet+" est disponible dans le conteneur "+conteneur+".")
+		}
+		out(w, 200, map[string]string{"ok": "depose"})
 	})
+
 	mux.HandleFunc("GET /api/admin/depots", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") != 0 {
-			out(w, 200, rows("SELECT d.id,d.objet,d.description,c.nom conteneur FROM depots d JOIN conteneurs c ON c.id=d.conteneur_id WHERE d.statut='en_attente' ORDER BY d.id"))
+			out(w, 200, rows(`SELECT d.id,d.objet,d.description,IFNULL(c.nom,'') conteneur,IFNULL(u.email,'') email FROM depots d
+				LEFT JOIN conteneurs c ON c.id=d.conteneur_id LEFT JOIN users u ON u.id=d.user_id WHERE d.statut='en_attente' ORDER BY d.id`))
 		}
 	})
+
 	mux.HandleFunc("POST /api/admin/depots/{id}/{action}", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "admin") == 0 {
 			return
 		}
-		if r.PathValue("action") == "valider" {
-			// codes générés à la validation (l'unicité du code-barres est garantie par l'index UNIQUE)
-			db.Exec("UPDATE depots SET statut='valide',code_ouverture=?,code_barre=? WHERE id=? AND statut='en_attente'",
-				digits(6), "UC"+digits(10), r.PathValue("id"))
-		} else {
-			db.Exec("UPDATE depots SET statut='refuse' WHERE id=? AND statut='en_attente'", r.PathValue("id"))
+		id := r.PathValue("id")
+		var uid, cid int
+		var objet string
+		if db.QueryRow("SELECT IFNULL(user_id,0),IFNULL(conteneur_id,0),IFNULL(objet,'') FROM depots WHERE id=? AND statut='en_attente'", id).Scan(&uid, &cid, &objet) != nil {
+			out(w, 404, map[string]string{"error": "not found"})
+			return
+		}
+		switch r.PathValue("action") {
+		case "valider":
+			var cap, used int
+			var cnom, cadr string
+			db.QueryRow("SELECT capacite,nom,IFNULL(adresse,'') FROM conteneurs WHERE id=?", cid).Scan(&cap, &cnom, &cadr)
+			db.QueryRow("SELECT COUNT(*) FROM depots WHERE conteneur_id=? AND statut IN ('valide','depose')", cid).Scan(&used)
+			if used >= cap {
+				out(w, 409, map[string]string{"error": "container full"})
+				return
+			}
+			db.Exec("UPDATE depots SET statut='valide' WHERE id=?", id)
+			open, bar, ok := newCodes(id)
+			if !ok {
+				out(w, 500, map[string]string{"error": "codes"})
+				return
+			}
+			storeDocument(uid, "bordereau", "BD-"+id, []string{"BORDEREAU DE DEPOT BD-" + id, "UpcycleConnect", "",
+				"Objet : " + objet, "Conteneur : " + cnom + " - " + cadr, "", "Code d'ouverture : " + open, "Code-barres : " + bar, "",
+				"Presentez-vous au conteneur avec ce code d'ouverture. Le code-barres permet au professionnel de recuperer l'objet."}, 0)
+			notify(uid, "Dépôt validé", fmt.Sprintf("Votre dépôt « %s » est validé. Code d'ouverture : %s. Code-barres : %s.", objet, open, bar))
+		case "refuser":
+			db.Exec("UPDATE depots SET statut='refuse' WHERE id=?", id)
+			notify(uid, "Dépôt refusé", "Votre demande de dépôt « "+objet+" » n'a pas été acceptée.")
+		default:
+			out(w, 400, map[string]string{"error": "action"})
+			return
 		}
 		out(w, 200, map[string]string{"ok": "done"})
 	})
+
 	mux.HandleFunc("GET /api/depots/disponibles", func(w http.ResponseWriter, r *http.Request) {
 		if need(w, r, "professionnel", "admin") != 0 {
-			out(w, 200, rows("SELECT d.id,d.objet,d.description,c.nom conteneur FROM depots d JOIN conteneurs c ON c.id=d.conteneur_id WHERE d.statut='depose' ORDER BY d.id"))
+			out(w, 200, rows(`SELECT d.id,d.objet,d.description,IFNULL(c.nom,'') conteneur,IFNULL(c.adresse,'') adresse FROM depots d
+				LEFT JOIN conteneurs c ON c.id=d.conteneur_id WHERE d.statut='depose' ORDER BY d.id`))
 		}
 	})
+
 	mux.HandleFunc("POST /api/depots/recuperer", func(w http.ResponseWriter, r *http.Request) {
 		uid := need(w, r, "professionnel", "admin")
 		if uid == 0 {
@@ -114,12 +163,16 @@ func registerContainers(mux *http.ServeMux) {
 		var b struct {
 			CodeBarre string `json:"code_barre"`
 		}
-		json.NewDecoder(r.Body).Decode(&b)
-		res, _ := db.Exec("UPDATE depots SET statut='recupere',pro_id=? WHERE code_barre=? AND statut='depose'", uid, b.CodeBarre)
-		if c, _ := res.RowsAffected(); c == 0 {
+		body(r, &b)
+		b.CodeBarre = strings.TrimSpace(b.CodeBarre)
+		var owner int
+		var objet string
+		if db.QueryRow("SELECT IFNULL(user_id,0),IFNULL(objet,'') FROM depots WHERE code_barre=? AND statut='depose'", b.CodeBarre).Scan(&owner, &objet) != nil {
 			out(w, 404, map[string]string{"error": "not found"})
 			return
 		}
+		db.Exec("UPDATE depots SET statut='recupere',pro_id=? WHERE code_barre=? AND statut='depose'", uid, b.CodeBarre)
+		notify(owner, "Objet récupéré", "Votre objet « "+objet+" » a été récupéré par un professionnel. Merci !")
 		out(w, 200, map[string]string{"ok": "recupere"})
 	})
 }

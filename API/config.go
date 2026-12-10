@@ -30,6 +30,18 @@ type Config struct {
 		Prenom   string `json:"prenom"`
 		Nom      string `json:"nom"`
 	} `json:"seed"`
+	SMTP struct {
+		Host     string `json:"host"`
+		Port     int    `json:"port"`
+		User     string `json:"user"`
+		Password string `json:"password"`
+		From     string `json:"from"`
+	} `json:"smtp"`
+	OneSignal struct {
+		AppID  string `json:"app_id"`
+		APIKey string `json:"api_key"`
+	} `json:"onesignal"`
+	StorageDir string `json:"storage_dir"`
 }
 
 // loadConfig lit config.json (ou le fichier indiqué par la variable CONFIG).
@@ -48,6 +60,15 @@ func loadConfig() Config {
 	}
 	if c.Port == "" {
 		c.Port = "8080"
+	}
+	if c.Stripe.BaseURL == "" {
+		c.Stripe.BaseURL = "http://localhost:8000"
+	}
+	if c.Stripe.CommissionPct <= 0 {
+		c.Stripe.CommissionPct = 7 // commission UpcycleConnect : 5 à 10 %
+	}
+	if c.StorageDir == "" {
+		c.StorageDir = "data/documents"
 	}
 	return c
 }

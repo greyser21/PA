@@ -11,8 +11,7 @@
     "secret_key": "sk_test_REMPLACER",
     "webhook_secret": "whsec_REMPLACER",
     "base_url": "http://localhost:8000",
-    "commission_pct": 7,
-    "premium_eur": 20
+    "commission_pct": 7
   },
   "seed": [
     {
@@ -43,5 +42,17 @@
       "prenom": "Sarah",
       "nom": "Animatrice"
     }
-  ]
+  ],
+  "smtp": {
+    "host": "mail",
+    "port": 1025,
+    "user": "",
+    "password": "",
+    "from": "factures@upcycleconnect.test"
+  },
+  "storage_dir": "/app/data/documents",
+  "onesignal": {
+    "app_id": "",
+    "api_key": ""
+  }
 }

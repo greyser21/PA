@@ -22,6 +22,11 @@ func out(w http.ResponseWriter, code int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
+// body décode le JSON de la requête (limité à 1 Mo).
+func body(r *http.Request, v any) {
+	json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v)
+}
+
 func rows(q string, args ...any) []map[string]any {
 	res := []map[string]any{}
 	rs, err := db.Query(q, args...)
@@ -51,19 +56,28 @@ func rows(q string, args ...any) []map[string]any {
 	return res
 }
 
+// who renvoie l'utilisateur de la session (jeton valable 30 jours, compte actif).
 func who(r *http.Request) (int, string) {
 	t := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if t == "" {
+		return 0, ""
+	}
 	var id int
 	var role string
-	if db.QueryRow("SELECT u.id,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?", t).Scan(&id, &role) != nil {
+	if db.QueryRow(`SELECT u.id,u.role FROM sessions s JOIN users u ON u.id=s.user_id
+		WHERE s.token=? AND u.actif=1 AND s.created > NOW() - INTERVAL 30 DAY`, t).Scan(&id, &role) != nil {
 		return 0, ""
 	}
 	return id, role
 }
 
+var materiaux = map[string]bool{"bois": true, "metal": true, "plastique": true, "tissu": true, "verre": true, "carton": true, "autre": true}
+var etats = map[string]bool{"neuf": true, "bon": true, "reparer": true}
+
 func main() {
 	var err error
 	cfg := loadConfig()
+	appCfg = cfg
 	db, err = sql.Open("mysql", cfg.DSN())
 	if err != nil {
 		log.Fatal(err)
@@ -71,6 +85,9 @@ func main() {
 	for i := 0; i < 30 && db.Ping() != nil; i++ {
 		time.Sleep(2 * time.Second)
 	}
+	migrate()
+	seedTranslations()
+
 	var n int
 	db.QueryRow("SELECT COUNT(*) FROM users WHERE role='admin'").Scan(&n)
 	if n == 0 { // compte admin de démo
@@ -81,17 +98,18 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("POST /api/register", func(w http.ResponseWriter, r *http.Request) {
-		var b struct{ Email, Password, Role string }
-		json.NewDecoder(r.Body).Decode(&b)
+		var b struct{ Email, Password, Role, Prenom, Nom string }
+		body(r, &b)
 		if b.Role != "professionnel" {
 			b.Role = "particulier"
 		}
-		if b.Email == "" || len(b.Password) < 6 {
+		b.Email = strings.TrimSpace(strings.ToLower(b.Email))
+		if !strings.Contains(b.Email, "@") || len(b.Password) < 6 {
 			out(w, 400, map[string]string{"error": "invalid"})
 			return
 		}
 		h, _ := bcrypt.GenerateFromPassword([]byte(b.Password), 10)
-		if _, err := db.Exec("INSERT INTO users(email,password,role) VALUES(?,?,?)", b.Email, string(h), b.Role); err != nil {
+		if _, err := db.Exec("INSERT INTO users(email,password,role,prenom,nom) VALUES(?,?,?,?,?)", b.Email, string(h), b.Role, strings.TrimSpace(b.Prenom), strings.TrimSpace(b.Nom)); err != nil {
 			out(w, 409, map[string]string{"error": "exists"})
 			return
 		}
@@ -100,10 +118,10 @@ func main() {
 
 	mux.HandleFunc("POST /api/login", func(w http.ResponseWriter, r *http.Request) {
 		var b struct{ Email, Password string }
-		json.NewDecoder(r.Body).Decode(&b)
+		body(r, &b)
 		var id int
 		var h, role string
-		if db.QueryRow("SELECT id,password,role FROM users WHERE email=?", b.Email).Scan(&id, &h, &role) != nil ||
+		if db.QueryRow("SELECT id,password,role FROM users WHERE email=? AND actif=1", strings.TrimSpace(strings.ToLower(b.Email))).Scan(&id, &h, &role) != nil ||
 			bcrypt.CompareHashAndPassword([]byte(h), []byte(b.Password)) != nil {
 			out(w, 401, map[string]string{"error": "bad credentials"})
 			return
@@ -112,14 +130,42 @@ func main() {
 		rand.Read(raw)
 		t := hex.EncodeToString(raw)
 		db.Exec("INSERT INTO sessions(token,user_id) VALUES(?,?)", t, id)
-		out(w, 200, map[string]any{"token": t, "role": role})
+		db.Exec("DELETE FROM sessions WHERE created < NOW() - INTERVAL 30 DAY")
+		out(w, 200, map[string]any{"token": t, "role": role, "id": id})
 	})
 
+	mux.HandleFunc("POST /api/logout", func(w http.ResponseWriter, r *http.Request) {
+		db.Exec("DELETE FROM sessions WHERE token=?", strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		out(w, 200, map[string]string{"ok": "bye"})
+	})
+
+	// Recherche d'annonces avec filtres (matériau, ville, type, état, projet potentiel, mot-clé)
 	mux.HandleFunc("GET /api/annonces", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		out(w, 200, rows(`SELECT id,titre,description,type,materiau,ville,prix FROM annonces
-			WHERE statut='validee' AND (?='' OR materiau LIKE CONCAT('%',?,'%')) AND (?='' OR ville LIKE CONCAT('%',?,'%'))
-			ORDER BY id DESC`, q.Get("materiau"), q.Get("materiau"), q.Get("ville"), q.Get("ville")))
+		where, args := "statut='validee'", []any{}
+		like := func(col, v string) {
+			if v != "" {
+				where += " AND " + col + " LIKE ?"
+				args = append(args, "%"+v+"%")
+			}
+		}
+		like("materiau", q.Get("materiau"))
+		like("ville", q.Get("ville"))
+		like("projet_potentiel", q.Get("projet"))
+		if v := q.Get("type"); v == "don" || v == "vente" {
+			where += " AND type=?"
+			args = append(args, v)
+		}
+		if v := q.Get("etat"); etats[v] {
+			where += " AND etat=?"
+			args = append(args, v)
+		}
+		if v := q.Get("q"); v != "" {
+			where += " AND (titre LIKE ? OR description LIKE ?)"
+			args = append(args, "%"+v+"%", "%"+v+"%")
+		}
+		out(w, 200, rows("SELECT id,titre,description,type,materiau,ville,prix,IFNULL(etat,'') etat,IFNULL(projet_potentiel,'') projet_potentiel,created FROM annonces WHERE "+
+			where+" ORDER BY id DESC LIMIT 200", args...))
 	})
 
 	mux.HandleFunc("POST /api/annonces", func(w http.ResponseWriter, r *http.Request) {
@@ -133,29 +179,45 @@ func main() {
 			return
 		}
 		var b struct {
-			Titre, Description, Type, Materiau, Ville string
-			Prix                                       float64
+			Titre, Description, Type, Materiau, Ville, Etat, Projet string
+			Prix                                                    float64
 		}
-		json.NewDecoder(r.Body).Decode(&b)
-		if b.Type != "vente" {
+		body(r, &b)
+		b.Titre = strings.TrimSpace(b.Titre)
+		if b.Titre == "" {
+			out(w, 400, map[string]string{"error": "invalid"})
+			return
+		}
+		if b.Type != "vente" || b.Prix < 0 {
 			b.Type, b.Prix = "don", 0
 		}
-		db.Exec("INSERT INTO annonces(user_id,titre,description,type,materiau,ville,prix) VALUES(?,?,?,?,?,?,?)",
-			uid, b.Titre, b.Description, b.Type, b.Materiau, b.Ville, b.Prix)
+		if !materiaux[b.Materiau] {
+			b.Materiau = "autre"
+		}
+		if !etats[b.Etat] {
+			b.Etat = "bon"
+		}
+		db.Exec("INSERT INTO annonces(user_id,titre,description,type,materiau,ville,prix,etat,projet_potentiel) VALUES(?,?,?,?,?,?,?,?,?)",
+			uid, b.Titre, b.Description, b.Type, b.Materiau, strings.TrimSpace(b.Ville), b.Prix, b.Etat, strings.TrimSpace(b.Projet))
+		notifyRole("admin", "Annonce à valider", "Nouvelle annonce : "+b.Titre)
 		out(w, 201, map[string]string{"ok": "pending validation"})
 	})
 
 	mux.HandleFunc("GET /api/admin/annonces", func(w http.ResponseWriter, r *http.Request) {
-		if _, role := who(r); role != "admin" {
-			out(w, 403, map[string]string{"error": "forbidden"})
-			return
+		if need(w, r, "admin") != 0 {
+			out(w, 200, rows(`SELECT a.id,a.titre,a.description,a.type,a.materiau,a.ville,a.prix,a.statut,u.email FROM annonces a LEFT JOIN users u ON u.id=a.user_id
+				WHERE a.statut='en_attente' ORDER BY a.id`))
 		}
-		out(w, 200, rows("SELECT id,titre,description,type,materiau,ville,prix FROM annonces WHERE statut='en_attente' ORDER BY id"))
+	})
+	// Inventaire complet (tous statuts) pour l'administration
+	mux.HandleFunc("GET /api/admin/annonces/toutes", func(w http.ResponseWriter, r *http.Request) {
+		if need(w, r, "admin") != 0 {
+			out(w, 200, rows(`SELECT a.id,a.titre,a.type,a.materiau,a.ville,a.prix,a.statut,u.email FROM annonces a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 300`))
+		}
 	})
 
 	mux.HandleFunc("POST /api/admin/annonces/{id}/{action}", func(w http.ResponseWriter, r *http.Request) {
-		if _, role := who(r); role != "admin" {
-			out(w, 403, map[string]string{"error": "forbidden"})
+		if need(w, r, "admin") == 0 {
 			return
 		}
 		st := map[string]string{"valider": "validee", "refuser": "refusee"}[r.PathValue("action")]
@@ -163,18 +225,32 @@ func main() {
 			out(w, 400, map[string]string{"error": "action"})
 			return
 		}
-		db.Exec("UPDATE annonces SET statut=? WHERE id=?", st, r.PathValue("id"))
+		res, _ := db.Exec("UPDATE annonces SET statut=? WHERE id=? AND statut='en_attente'", st, r.PathValue("id"))
+		if c, _ := res.RowsAffected(); c > 0 {
+			var owner int
+			var titre string
+			db.QueryRow("SELECT IFNULL(user_id,0),titre FROM annonces WHERE id=?", r.PathValue("id")).Scan(&owner, &titre)
+			if st == "validee" {
+				notify(owner, "Annonce publiée", "Votre annonce « "+titre+" » est en ligne.")
+			} else {
+				notify(owner, "Annonce refusée", "Votre annonce « "+titre+" » n'a pas été validée.")
+			}
+		}
 		out(w, 200, map[string]string{"ok": st})
 	})
 
-	// i18n : traductions en base, ajout de langue sans toucher au code
+	// i18n : traductions en base ; la langue demandée complète le français (aucune clé manquante)
 	mux.HandleFunc("GET /api/langues", func(w http.ResponseWriter, r *http.Request) {
 		out(w, 200, rows("SELECT DISTINCT lang FROM translations ORDER BY lang"))
 	})
 	mux.HandleFunc("GET /api/translations/{lang}", func(w http.ResponseWriter, r *http.Request) {
 		m := map[string]string{}
-		for _, x := range rows("SELECT k,v FROM translations WHERE lang=?", r.PathValue("lang")) {
-			m[x["k"].(string)] = x["v"].(string)
+		for _, l := range []string{"fr", r.PathValue("lang")} {
+			for _, x := range rows("SELECT k,v FROM translations WHERE lang=?", l) {
+				k, _ := x["k"].(string)
+				v, _ := x["v"].(string)
+				m[k] = v
+			}
 		}
 		out(w, 200, m)
 	})
@@ -183,7 +259,12 @@ func main() {
 	registerStripe(mux, cfg)
 	registerProfile(mux, cfg)
 	registerCatalogue(mux)
+	registerAccount(mux, cfg)
+	registerInvoices(mux, cfg)
+	registerCommunity(mux)
+	registerNotifications(mux)
+	registerAdmin(mux)
 
-	log.Println("API sur :8080")
+	log.Println("API sur :" + cfg.Port)
 	log.Fatal(http.ListenAndServe(":"+cfg.Port, mux))
 }

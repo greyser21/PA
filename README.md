@@ -22,19 +22,35 @@ go run ./cmd/server
 
 Puis ouvrir http://localhost:8080
 
-## Stack MariaDB + API Go (config) + site PHP + Stripe
-
-Lancement avec Docker :
+## Stack MariaDB + API Go + site PHP + back-office (Docker)
 
 ```sh
-cp API/config.example.json API/config.json   # puis renseigner mots de passe et clés Stripe
-docker compose up --build                    # site sur http://localhost:8000
+cp API/config.example.json API/config.json   # puis renseigner mots de passe (et clés Stripe si disponibles)
+docker compose up --build                    # ou ./deploy.sh up
 ```
 
-- `API/` : l'API Go de la base MariaDB (`main.go`, `containers.go`, `stripe.go`, `config.go`) cohabite avec l'API Gin en mémoire (`API/cmd`, `API/internal`). Elles utilisent le même `API/go.mod`.
-- `API/config.json` : accès à la base et clés Stripe. Non versionné, modèle dans `API/config.example.json`.
-- `db/init.sql` : schéma MariaDB (exécuté uniquement à la première création du volume : `docker compose down -v` pour repartir de zéro). `db/migration_stripe.sql` pour une base existante.
-- `web/index.php` : site PHP, servi en priorité sur `/` (`DirectoryIndex`). Les pages statiques `web/*.html` restent accessibles (`/index.html`, `/user.html`...) et fonctionnent avec le serveur Gin (`go run ./cmd/server`).
-- Les deux API écoutent par défaut sur le port 8080 : ne pas les lancer en même temps sur la même machine.
-- Admin de démo : admin@upcycle.test / admin123 (à changer).
-- Ajouter une langue : `INSERT INTO translations (lang,k,v) ...` (aucun code à modifier).
+| Adresse | Application |
+|---|---|
+| http://localhost:8000 | Site : particuliers, professionnels, salariés (inscription pour les deux premiers) |
+| http://localhost:8001 | Back-office : administrateurs uniquement (application web distincte) |
+| http://localhost:8025 | Mailpit : boîte mail de test où arrivent les factures PDF |
+
+**Architecture.** `API/*.go` (API Go + MariaDB) ; `web/` : un seul code PHP lancé en deux modes (`APP_MODE=site` ou `admin`) ; `db/init.sql` : schéma initial. L'API complète le schéma au démarrage (`migrate()`), sans jamais supprimer de données. L'API Gin en mémoire des collègues (`API/cmd`, `API/internal`, `cmd/server`) n'est pas modifiée.
+
+**Comptes.** L'inscription crée un particulier ou un professionnel. Les comptes salarié et administrateur sont créés par un administrateur depuis le back-office (« Utilisateurs »). Au tout premier démarrage, un admin de démo `admin@upcycle.test` / `admin123` est créé s'il n'existe aucun admin : à changer. Le bloc facultatif `seed` de `config.json` crée des comptes au démarrage ; il peut être supprimé une fois les comptes créés.
+
+**Paiements Stripe.** Sans clé `sk_test_...` dans `config.json`, le site fonctionne en *mode démonstration* : l'achat est confirmé immédiatement (facture PDF et e-mail compris). Avec une clé de test : `stripe listen --forward-to localhost:8000/stripe/webhook`, puis renseigner le `whsec_...` affiché. Encaissement simple : UpcycleConnect encaisse tout, prélève `commission_pct` % sur les ventes d'objets ; le reversement aux vendeurs est manuel (affiché dans Finance).
+
+**Documents.** Factures, bordereaux de dépôt et contrats sont générés en PDF, conservés sur le volume `docsdata` (`storage_dir`) et consultables dans « Mes documents ». Les factures sont envoyées par e-mail (bloc `smtp`).
+
+**Notifications.** Dans l'application (cloche) et en push via OneSignal si `onesignal.app_id` / `api_key` sont renseignés.
+
+**Images des annonces.** Déposer `bois.jpg`, `metal.jpg`, `plastique.jpg`, `tissu.jpg`, `verre.jpg`, `carton.jpg`, `autre.jpg` dans `web/img/materiaux/`.
+
+**Langues.** Back-office > Traductions : ajouter une langue ou modifier un texte, sans toucher au code.
+
+**Upcycling Score.** Points = 10 × kg de déchets évités + 2 × kg de CO₂e évité ; CO₂e = kg × coefficient du matériau (bois 1,5 ; métal 4 ; plastique 2,5 ; tissu 3 ; verre 0,9 ; carton 1,1 ; autre 1,5), estimation indicative.
+
+**Réinitialiser les données** : `docker compose down -v` (efface la base). `./deploy.sh backup` sauvegarde la base, `./deploy.sh package` crée une archive déployable sans secrets.
+
+Les pages statiques `web/*.html` des collègues restent accessibles (`/index.html`, `/user.html`...) et fonctionnent avec leur serveur Gin (`go run ./cmd/server`, port 8090).

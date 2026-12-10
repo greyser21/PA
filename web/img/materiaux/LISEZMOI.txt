@@ -1,0 +1,7 @@
+Placez ici les images des matériaux, avec CES noms exacts (format JPG) :
+
+  bois.jpg  metal.jpg  plastique.jpg  tissu.jpg  verre.jpg  carton.jpg  autre.jpg
+
+Une annonce de matériau « bois » affichera bois.jpg, etc.
+Si une image manque, l'annonce s'affiche simplement sans image.
+Après ajout, aucune reconstruction n'est nécessaire en développement ; avec Docker, relancez `docker compose up --build`.
