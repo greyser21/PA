@@ -1,0 +1,47 @@
+{
+  "port": "8080",
+  "db": {
+    "host": "db",
+    "port": 3306,
+    "user": "upcycle",
+    "password": "change_me",
+    "name": "upcycle"
+  },
+  "stripe": {
+    "secret_key": "sk_test_REMPLACER",
+    "webhook_secret": "whsec_REMPLACER",
+    "base_url": "http://localhost:8000",
+    "commission_pct": 7,
+    "premium_eur": 20
+  },
+  "seed": [
+    {
+      "email": "prenom.nom@upcycleconnect.test",
+      "password": "ChangeMe123!",
+      "role": "admin",
+      "prenom": "Prénom",
+      "nom": "Nom"
+    },
+    {
+      "email": "particulier@upcycleconnect.test",
+      "password": "ChangeMe123!",
+      "role": "particulier",
+      "prenom": "Alice",
+      "nom": "Particulier"
+    },
+    {
+      "email": "pro@upcycleconnect.test",
+      "password": "ChangeMe123!",
+      "role": "professionnel",
+      "prenom": "Paul",
+      "nom": "Artisan"
+    },
+    {
+      "email": "salarie@upcycleconnect.test",
+      "password": "ChangeMe123!",
+      "role": "salarie",
+      "prenom": "Sarah",
+      "nom": "Animatrice"
+    }
+  ]
+}

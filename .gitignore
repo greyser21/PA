@@ -21,3 +21,6 @@
 .nfs*
 
 # End of https://www.toptal.com/developers/gitignore/api/linux
+
+# UpcycleConnect : config de l'API avec secrets (base, Stripe)
+API/config.json

@@ -1,0 +1,19 @@
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: root_change_me
+      MARIADB_DATABASE: upcycle
+      MARIADB_USER: upcycle
+      MARIADB_PASSWORD: change_me   # doit correspondre à API/config.json
+    volumes: ["./db/init.sql:/docker-entrypoint-initdb.d/init.sql", "dbdata:/var/lib/mysql"]
+  api:
+    build: ./API
+    volumes: ["./API/config.json:/app/config.json:ro"]
+    depends_on: [db]
+  web:
+    build: ./web
+    environment: {API_URL: "http://api:8080"}
+    ports: ["8000:80"]
+    depends_on: [api]
+volumes: {dbdata: {}}
