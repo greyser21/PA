@@ -1,0 +1,17 @@
+{
+  "port": "8080",
+  "db": {
+    "host": "db",
+    "port": 3306,
+    "user": "upcycle",
+    "password": "change_me",
+    "name": "upcycle"
+  },
+  "stripe": {
+    "secret_key": "sk_test_REMPLACER",
+    "webhook_secret": "whsec_REMPLACER",
+    "base_url": "http://localhost:8000",
+    "commission_pct": 7,
+    "premium_eur": 20
+  }
+}
